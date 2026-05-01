@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: leoni_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: leoni_mo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Leoni@2025Secure
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: leoni_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgresql://postgres:Leoni%402025Secure@postgres:5432/leoni_mo?sslmode=disable
+      JWT_SECRET: CHANGE_THIS_SECRET_IN_PRODUCTION_2025
+      JWT_EXPIRES_IN: 8h
+      FRONTEND_URL: http://localhost:3000
+      MAX_LOGIN_ATTEMPTS: 3
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: leoni_frontend
+    restart: unless-stopped
+    environment:
+      REACT_APP_API_URL: http://localhost:5000/api
+      REACT_APP_SOCKET_URL: http://localhost:5000
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
